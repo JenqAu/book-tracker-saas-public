@@ -21,7 +21,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
-import { Trash2, Plus, Book } from "lucide-react"
+import { Trash2, Plus, Search, Book } from "lucide-react"
 import { BookStats } from "./book-stats"
 
 interface Book {
@@ -38,11 +38,12 @@ interface DashboardClientProps {
 
 export function DashboardClient({ user }: Readonly<DashboardClientProps>) {
   const [books, setBooks] = useState<Book[]>([])
+  const [filteredBooks, setFilteredBooks] = useState<Book[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isAddingBook, setIsAddingBook] = useState(false)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [filteredBooks, setFilteredBooks] = useState<Book[]>([])
   const [newBook, setNewBook] = useState({
     title: "",
     author: "",
@@ -56,7 +57,7 @@ export function DashboardClient({ user }: Readonly<DashboardClientProps>) {
 
   useEffect(() => {
     filterBooks()
-  }, [books, statusFilter])
+  }, [books, searchQuery, statusFilter])
 
   const fetchBooks = async () => {
     try {
@@ -78,6 +79,15 @@ export function DashboardClient({ user }: Readonly<DashboardClientProps>) {
     // Filter by status
     if (statusFilter !== "all") {
       filtered = filtered.filter((book) => book.status === statusFilter)
+    }
+
+    // Filter by search query
+    if (searchQuery) {
+      filtered = filtered.filter(
+        (book) =>
+          book.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          book.author.toLowerCase().includes(searchQuery.toLowerCase()),
+      )
     }
 
     setFilteredBooks(filtered)
@@ -125,7 +135,6 @@ export function DashboardClient({ user }: Readonly<DashboardClientProps>) {
     }
   }
 
-  // BONUS: Function to update status
   const handleUpdateStatus = async (id: string, status: Book["status"]) => {
     try {
       const response = await fetch(`/api/books/${id}`, {
@@ -135,7 +144,7 @@ export function DashboardClient({ user }: Readonly<DashboardClientProps>) {
       })
 
       if (response.ok) {
-        await fetchBooks()  // BONUS: Real-time update
+        await fetchBooks()
       }
     } catch (error) {
       console.error("Error updating book:", error)
@@ -199,59 +208,82 @@ export function DashboardClient({ user }: Readonly<DashboardClientProps>) {
         </Card>
 
         <div className="flex flex-col gap-6">
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Book
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Add New Book</DialogTitle>
-                <DialogDescription>Add a book to your reading list</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleAddBook} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="title">Title</Label>
-                  <Input
-                    id="title"
-                    value={newBook.title}
-                    onChange={(e) => setNewBook({ ...newBook, title: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="author">Author</Label>
-                  <Input
-                    id="author"
-                    value={newBook.author}
-                    onChange={(e) => setNewBook({ ...newBook, author: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="status">Status</Label>
-                  <Select
-                    value={newBook.status}
-                    onValueChange={(value) => setNewBook({ ...newBook, status: value as Book["status"] })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="wishlist">Wishlist</SelectItem>
-                      <SelectItem value="reading">Reading</SelectItem>
-                      <SelectItem value="completed">Completed</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <Button type="submit" className="w-full" disabled={isAddingBook}>
-                  {isAddingBook ? "Adding..." : "Add Book"}
+          {/* Search and Filter */}
+          <div className="flex flex-col sm:flex-row gap-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by title or author..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-full sm:w-[180px]">
+                <SelectValue placeholder="Filter by status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Books</SelectItem>
+                <SelectItem value="wishlist">Wishlist</SelectItem>
+                <SelectItem value="reading">Reading</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+              </SelectContent>
+            </Select>
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+              <DialogTrigger asChild>
+                <Button>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Book
                 </Button>
-              </form>
-            </DialogContent>
-          </Dialog>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Add New Book</DialogTitle>
+                  <DialogDescription>Add a book to your reading list</DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleAddBook} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="title">Title</Label>
+                    <Input
+                      id="title"
+                      value={newBook.title}
+                      onChange={(e) => setNewBook({ ...newBook, title: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="author">Author</Label>
+                    <Input
+                      id="author"
+                      value={newBook.author}
+                      onChange={(e) => setNewBook({ ...newBook, author: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="status">Status</Label>
+                    <Select
+                      value={newBook.status}
+                      onValueChange={(value) => setNewBook({ ...newBook, status: value as Book["status"] })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="wishlist">Wishlist</SelectItem>
+                        <SelectItem value="reading">Reading</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button type="submit" className="w-full" disabled={isAddingBook}>
+                    {isAddingBook ? "Adding..." : "Add Book"}
+                  </Button>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
 
           {/* Stats */}
           <BookStats
@@ -320,7 +352,6 @@ interface BookListProps {
 }
 
 function BookList({ books, isLoading, onDelete, onUpdateStatus, getStatusBadgeVariant }: Readonly<BookListProps>) {
-  // BONUS: Add helper function in BookList:
   const getStatusLabel = (status: Book["status"]) => {
     switch (status) {
       case "wishlist":
@@ -363,7 +394,6 @@ function BookList({ books, isLoading, onDelete, onUpdateStatus, getStatusBadgeVa
               </div>
             </CardHeader>
             <CardContent>
-              {/* BONUS: Add to BookList JSX (in the CardContent): */}
               <Select value={book.status} onValueChange={(value) => onUpdateStatus(book.id, value as Book["status"])}>
                 <SelectTrigger>
                   <SelectValue>
