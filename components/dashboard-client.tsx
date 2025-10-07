@@ -50,9 +50,19 @@ export function DashboardClient({ user }: Readonly<DashboardClientProps>) {
     status: "wishlist" as Book["status"],
   })
   const router = useRouter()
+  const supabase = createClient()
 
   useEffect(() => {
     fetchBooks()
+
+    const channel = supabase.channel('books-changes')
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'books' }, () => {
+      fetchBooks()
+    }).subscribe()
+
+    return () => {
+      supabase.removeChannel(channel)
+    }
   }, [])
 
   useEffect(() => {
